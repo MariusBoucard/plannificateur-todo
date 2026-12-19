@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import dotenv from 'dotenv'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -25,13 +26,20 @@ function findProjectRoot(start: string): string {
 
 const projectRoot = findProjectRoot(here)
 
+// Charge le fichier .env à la racine du projet. Les variables déjà définies
+// dans l'environnement (pm2, systemd, ligne de commande) ne sont pas écrasées.
+dotenv.config({ path: path.join(projectRoot, '.env'), quiet: true })
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   /** Par défaut, le serveur n'écoute que sur la boucle locale (pas d'exposition réseau). */
   host: process.env.HOST ?? '127.0.0.1',
   /** À activer (TRUST_PROXY=1) uniquement derrière un reverse proxy maîtrisé (HTTPS, X-Forwarded-*). */
   trustProxy: process.env.TRUST_PROXY === '1',
-  dataDir: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(projectRoot, 'data'),
+  /** Un DATA_DIR relatif est résolu par rapport à la racine du projet. */
+  dataDir: process.env.DATA_DIR
+    ? path.resolve(projectRoot, process.env.DATA_DIR)
+    : path.join(projectRoot, 'data'),
   isProd: process.env.NODE_ENV === 'production',
   clientDist: path.join(projectRoot, 'client', 'dist'),
 }
