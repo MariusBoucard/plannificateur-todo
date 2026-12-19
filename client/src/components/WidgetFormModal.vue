@@ -112,7 +112,7 @@ async function submit(): Promise<void> {
         ></textarea>
       </label>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid gap-4 sm:grid-cols-2">
         <label class="field">
           <span class="field-label">Échéance</span>
           <input v-model="dueDate" class="input" type="date" />

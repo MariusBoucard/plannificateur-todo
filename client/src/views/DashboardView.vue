@@ -22,6 +22,17 @@ const toasts = useToastsStore()
 
 const canvasRef = ref<InstanceType<typeof BoardCanvas> | null>(null)
 const hiddenOpen = ref(false)
+const catalogOpen = ref(false)
+
+function toggleCatalog(): void {
+  hiddenOpen.value = false
+  catalogOpen.value = !catalogOpen.value
+}
+
+function toggleHidden(): void {
+  catalogOpen.value = false
+  hiddenOpen.value = !hiddenOpen.value
+}
 
 onMounted(async () => {
   if (board.loaded) return
@@ -243,6 +254,13 @@ function onCatalogUp(e: PointerEvent): void {
   }
 }
 
+/** Tactile : toucher une tuile du catalogue crée le widget au centre de la vue. */
+function onCatalogPick(type: WidgetType): void {
+  catalogOpen.value = false
+  const center = canvasRef.value?.viewCenterBoard() ?? { x: BOARD_W / 2, y: BOARD_H / 2 }
+  createAtCenter(type, center)
+}
+
 function onCatalogDragStart(type: WidgetType, event: PointerEvent): void {
   catalogDrag.value = {
     type,
@@ -266,15 +284,29 @@ function onHiddenDelete(widget: Widget): void {
 </script>
 
 <template>
-  <div class="flex h-screen w-screen flex-col overflow-hidden">
+  <div class="dashboard-shell flex h-dvh w-full flex-col overflow-hidden">
     <CpHeader
       :hidden-count="board.hidden.length"
+      :catalog-open="catalogOpen"
+      :hidden-open="hiddenOpen"
       @fit="fitAll"
-      @toggle-hidden="hiddenOpen = !hiddenOpen"
+      @toggle-hidden="toggleHidden"
+      @toggle-catalog="toggleCatalog"
     />
 
     <div class="relative flex min-h-0 flex-1">
-      <CatalogSidebar @drag-start="onCatalogDragStart" />
+      <CatalogSidebar
+        :class="{ 'is-open': catalogOpen }"
+        @drag-start="onCatalogDragStart"
+        @pick="onCatalogPick"
+        @close="catalogOpen = false"
+      />
+      <div
+        v-if="catalogOpen"
+        class="drawer-backdrop"
+        aria-hidden="true"
+        @pointerdown="catalogOpen = false"
+      ></div>
 
       <main class="relative min-w-0 flex-1">
         <BoardCanvas
@@ -298,6 +330,12 @@ function onHiddenDelete(widget: Widget): void {
           </template>
         </BoardCanvas>
 
+        <div
+          v-if="hiddenOpen"
+          class="drawer-backdrop drawer-backdrop--right"
+          aria-hidden="true"
+          @pointerdown="hiddenOpen = false"
+        ></div>
         <Transition name="panel">
           <HiddenPanel
             v-if="hiddenOpen"

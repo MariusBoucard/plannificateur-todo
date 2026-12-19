@@ -4,12 +4,23 @@ import type { NoteWidget } from '../../../shared/types'
 import { useWidgetTransform } from '../lib/useWidgetTransform'
 import { formatDate, isOverdue } from '../lib/dates'
 import { tiltFor } from '../lib/ui'
+import { isTouchContextMenu } from '../lib/longPress'
 
 const props = defineProps<{ widget: NoteWidget }>()
 const emit = defineEmits<{ (e: 'menu', event: PointerEvent): void }>()
 
-const { layout, dragging, resizing, onRootPointerDown, onMoveStart, onResizeStart } =
-  useWidgetTransform(() => props.widget)
+/** Clic droit souris : menu immédiat. Appui long tactile : géré par useWidgetTransform. */
+function onWidgetContextMenu(e: MouseEvent): void {
+  e.preventDefault()
+  e.stopPropagation()
+  if (isTouchContextMenu()) return
+  emit('menu', e as PointerEvent)
+}
+
+const { layout, dragging, resizing, onRootPointerDown, onMoveStart, onSurfacePress, onResizeStart } =
+  useWidgetTransform(() => props.widget, {
+    onLongPressMenu: (event) => emit('menu', event),
+  })
 
 const tilt = tiltFor(props.widget.id)
 const overdue = computed(() => isOverdue(props.widget.dueDate))
@@ -27,9 +38,13 @@ const overdue = computed(() => isOverdue(props.widget.dueDate))
       zIndex: layout.z,
     }"
     @pointerdown.capture="onRootPointerDown"
-    @contextmenu.prevent.stop="emit('menu', $event)"
+    @contextmenu="onWidgetContextMenu"
   >
-    <div class="paper paper-note widget-paper" :style="{ '--tilt': tilt + 'deg' }">
+    <div
+      class="paper paper-note widget-paper"
+      :style="{ '--tilt': tilt + 'deg' }"
+      @pointerdown="onSurfacePress"
+    >
       <div class="pin" aria-hidden="true"></div>
 
       <header class="widget-head" title="Glisser pour déplacer" @pointerdown="onMoveStart">

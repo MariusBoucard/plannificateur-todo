@@ -21,12 +21,13 @@ C'est un projet personnel fonctionnel, pas un produit.
 
 ## Fonctionnalités
 
-- **Tableau infini (3000 × 2000 px)** avec déplacement, redimensionnement, mise au premier plan, pan et zoom (Ctrl + molette, 25 %–200 %), bouton « Ajuster », position de vue mémorisée dans le navigateur.
+- **Tableau infini (3000 × 2000 px)** avec déplacement, redimensionnement, mise au premier plan, pan et zoom (Ctrl + molette ou pincement tactile, 25 %–200 %), bouton « Ajuster », position de vue mémorisée dans le navigateur.
 - **Post-its** : titre, description, échéance, image, couleur/rotation réaliste, punaise.
 - **Listes incrémentales** : éléments cochables, ajout rapide, description et échéance optionnelles par élément, réordonnancement par poignée, champs d'éléments affichables/masquables sans perte de données.
-- **Catalogue** : création par glisser-déposer sur le tableau ou par simple clic.
+- **Catalogue** : création par glisser-déposer sur le tableau ou par simple clic (au toucher : un appui sur une tuile crée le widget au centre de la vue).
 - **Panneau des widgets masqués** : restaurer un widget à sa position d'origine ou le supprimer définitivement.
-- **Menus contextuels**, modales d'édition, confirmations avant suppression.
+- **Menus contextuels**, modales d'édition, confirmations avant suppression (clic droit sur desktop, appui long sur tactile).
+- **Mobile** : en-tête compact en icônes, catalogue et panneau des masqués en tiroirs, modales en feuille basse, cibles tactiles agrandies ; appui long sur un widget pour l'armer au déplacement (relâcher sans bouger ouvre le menu), appui long sur un élément de liste pour son menu, pincement à deux doigts pour zoomer, glisser le fond pour le déplacer, barre de zoom − / % / +.
 - **Authentification** mono-compte : à la première visite, si aucun fichier de données n'existe, l'application propose la création du compte ; ensuite, connexion uniquement.
 - **Images** : upload (JPEG, PNG, WebP, GIF, 5 Mo max), remplacement, suppression automatique des fichiers devenus inutiles.
 - **UI réaliste** : liège, papier, punaises, police manuscrite Caveat + Inter, animations discrètes.
@@ -693,7 +694,7 @@ La spécification détaillée (modèle de données, règles d'interaction, codes
 
 ## Vérifications effectuées
 
-Le projet a été validé manuellement : build TypeScript, démarrage en production, parcours complet dans un navigateur réel (inscription, connexion, CRUD, drag & drop, zoom, pan, uploads, panneau des masqués, expiration de session) et tests de l'API (validation, erreurs, concurrence, nettoyage des images). **Il n'y a pas de suite de tests automatisée versionnée** : ces vérifications ont été faites à la main et ne sont pas rejouables par une simple commande.
+Le projet a été validé manuellement : build TypeScript, démarrage en production, parcours complet dans un navigateur réel (inscription, connexion, CRUD, drag & drop, zoom, pan, uploads, panneau des masqués, expiration de session), parcours mobile tactile simulé (390 × 844 : tiroirs, feuilles basses, appuis longs, glisser tactile, pincement, barre de zoom) et tests de l'API (validation, erreurs, concurrence, nettoyage des images). **Il n'y a pas de suite de tests automatisée versionnée** : ces vérifications ont été faites à la main et ne sont pas rejouables par une simple commande.
 
 ---
 
@@ -702,7 +703,7 @@ Le projet a été validé manuellement : build TypeScript, démarrage en product
 - Mono-utilisateur uniquement : pas de partage, pas de multi-comptes.
 - Pas de récupération de mot de passe, pas de 2FA.
 - Pas de corbeille ni d'annulation : une suppression confirmée est définitive.
-- Desktop uniquement ; le tactile et le mobile ne sont pas pris en charge.
+- Desktop et mobile tactile : les gestes essentiels sont pris en charge sur téléphone/tablette, mais il n'y a pas de matrice de tests sur tous les appareils et navigateurs mobiles. Pas de version hors-ligne installable.
 - Pas de synchronisation temps réel, pas de mode hors-ligne, pas de PWA.
 - Pas d'import/export, de recherche globale, de tags ni de notifications.
 - Conçu pour un usage personnel ; pour un usage critique, prévoir sauvegardes et relecture du code.

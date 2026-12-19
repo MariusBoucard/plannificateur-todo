@@ -1,19 +1,40 @@
 <script setup lang="ts">
 import type { WidgetType } from '../../../shared/types'
 
-const emit = defineEmits<{ (e: 'drag-start', type: WidgetType, event: PointerEvent): void }>()
+const emit = defineEmits<{
+  (e: 'drag-start', type: WidgetType, event: PointerEvent): void
+  (e: 'pick', type: WidgetType): void
+  (e: 'close'): void
+}>()
 
 function onDown(type: WidgetType, e: PointerEvent): void {
   if (e.button !== 0) return
   e.preventDefault()
+  if (e.pointerType === 'touch') {
+    // Tactile : un toucher crée directement le widget au centre de la vue.
+    emit('pick', type)
+    return
+  }
   emit('drag-start', type, e)
 }
 </script>
 
 <template>
   <aside class="catalog" aria-label="Catalogue de widgets">
-    <h2 class="catalog-title">Catalogue</h2>
-    <p class="catalog-sub">Glissez un widget sur le tableau</p>
+    <div class="catalog-head">
+      <div>
+        <h2 class="catalog-title">Catalogue</h2>
+        <p class="catalog-sub">Glissez un widget sur le tableau, ou touchez-le</p>
+      </div>
+      <button
+        type="button"
+        class="icon-btn catalog-close"
+        aria-label="Fermer le catalogue"
+        @click="emit('close')"
+      >
+        ✕
+      </button>
+    </div>
 
     <div class="catalog-tiles">
       <button
@@ -75,8 +96,8 @@ function onDown(type: WidgetType, e: PointerEvent): void {
     </div>
 
     <p class="catalog-foot">
-      Un clic crée le widget au centre de la vue. Le clic droit sur un widget permet de le
-      modifier, de le masquer ou de le supprimer.
+      Un clic crée le widget au centre de la vue. Un appui long sur un widget (ou clic droit)
+      permet de le modifier, de le masquer ou de le supprimer.
     </p>
   </aside>
 </template>

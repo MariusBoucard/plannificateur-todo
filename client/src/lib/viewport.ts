@@ -21,7 +21,9 @@ function loadViewport(): { tx: number; ty: number; zoom: number } {
   } catch {
     // stockage indisponible ou valeur corrompue : on repart des valeurs par défaut
   }
-  return { tx: 24, ty: 24, zoom: 0.85 }
+  const small = window.matchMedia('(max-width: 768px)').matches
+  // Sur téléphone, cadrage par défaut lisible (les widgets restent lisibles au doigt).
+  return small ? { tx: 12, ty: 12, zoom: 0.8 } : { tx: 24, ty: 24, zoom: 0.85 }
 }
 
 export const viewport = reactive(loadViewport())

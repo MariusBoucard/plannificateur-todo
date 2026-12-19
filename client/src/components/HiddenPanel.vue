@@ -34,7 +34,7 @@ function restore(id: string): void {
     <div class="panel-list">
       <p v-if="board.hidden.length === 0" class="panel-empty">
         Aucun widget masqué.<br />
-        Clic droit sur un widget puis « Masquer » pour le ranger ici.
+        Clic droit ou appui long sur un widget puis « Masquer » pour le ranger ici.
       </p>
 
       <article

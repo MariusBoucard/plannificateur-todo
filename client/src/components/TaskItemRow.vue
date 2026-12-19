@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { IncrementalFields, TaskItem } from '../../../shared/types'
 import { formatDate, isOverdue } from '../lib/dates'
+import { isTouchContextMenu, startLongPress } from '../lib/longPress'
 
 defineProps<{
   item: TaskItem
@@ -13,6 +14,29 @@ const emit = defineEmits<{
   (e: 'toggle'): void
   (e: 'handle-down', event: PointerEvent): void
 }>()
+
+/** Clic droit souris : menu immédiat. Appui long tactile : géré ci-dessous. */
+function onRowContextMenu(e: MouseEvent): void {
+  e.preventDefault()
+  e.stopPropagation()
+  if (isTouchContextMenu()) return
+  emit('menu', e as PointerEvent)
+}
+
+/** Appui long tactile sur la ligne (hors poignée et cases) : menu de l'élément. */
+function onRowPointerDown(e: PointerEvent): void {
+  if (e.pointerType !== 'touch') return
+  const target = e.target as HTMLElement | null
+  if (target?.closest('input, button, .item-handle')) return
+  startLongPress(e, {
+    arm: () => {
+      navigator.vibrate?.(10)
+    },
+    release: (ev, moved) => {
+      if (ev && !moved) emit('menu', ev)
+    },
+  })
+}
 </script>
 
 <template>
@@ -22,7 +46,8 @@ const emit = defineEmits<{
     class="inc-item"
     :class="{ 'is-done': item.done, 'is-dragging': dragging }"
     :data-item-id="item.id"
-    @contextmenu.prevent.stop="emit('menu', $event)"
+    @pointerdown="onRowPointerDown"
+    @contextmenu="onRowContextMenu"
   >
     <span
       class="item-handle"

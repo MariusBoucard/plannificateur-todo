@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { BOARD_H, BOARD_W, clampZoom, viewport } from '../lib/viewport'
 import { useBoardStore } from '../stores/board'
 
@@ -10,7 +10,24 @@ const board = useBoardStore()
 const viewportEl = ref<HTMLElement | null>(null)
 const panning = ref(false)
 
-let panStart: { cx: number; cy: number; tx: number; ty: number } | null = null
+const pointers = new Map<number, { x: number; y: number }>()
+
+interface PanOrigin {
+  cx: number
+  cy: number
+  tx: number
+  ty: number
+}
+let panOrigin: PanOrigin | null = null
+
+interface PinchOrigin {
+  distance: number
+  zoom: number
+  /** Point du tableau (repère board) sous le milieu initial des deux doigts. */
+  boardX: number
+  boardY: number
+}
+let pinchOrigin: PinchOrigin | null = null
 
 const sceneStyle = computed(() => ({
   width: `${BOARD_W}px`,
@@ -20,30 +37,116 @@ const sceneStyle = computed(() => ({
 
 const zoomPercent = computed(() => Math.round(viewport.zoom * 100))
 
-function onPanMove(e: PointerEvent): void {
-  if (!panStart) return
-  viewport.tx = Math.round(panStart.tx + (e.clientX - panStart.cx))
-  viewport.ty = Math.round(panStart.ty + (e.clientY - panStart.cy))
+function startPanFrom(x: number, y: number): void {
+  panOrigin = { cx: x, cy: y, tx: viewport.tx, ty: viewport.ty }
 }
 
-function onPanEnd(): void {
+function startPinch(): void {
+  const [a, b] = [...pointers.values()]
+  if (!a || !b) return
+  const distance = Math.hypot(a.x - b.x, a.y - b.y)
+  if (distance < 10) {
+    pinchOrigin = null
+    return
+  }
+  const el = viewportEl.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const px = (a.x + b.x) / 2 - rect.left
+  const py = (a.y + b.y) / 2 - rect.top
+  pinchOrigin = {
+    distance,
+    zoom: viewport.zoom,
+    boardX: (px - viewport.tx) / viewport.zoom,
+    boardY: (py - viewport.ty) / viewport.zoom,
+  }
+  panOrigin = null
+}
+
+function updatePinch(): void {
+  const origin = pinchOrigin
+  const el = viewportEl.value
+  if (!origin || !el) return
+  const [a, b] = [...pointers.values()]
+  if (!a || !b) return
+  const distance = Math.hypot(a.x - b.x, a.y - b.y)
+  if (distance < 10) return
+  const rect = el.getBoundingClientRect()
+  const px = (a.x + b.x) / 2 - rect.left
+  const py = (a.y + b.y) / 2 - rect.top
+  const zoom = clampZoom(origin.zoom * (distance / origin.distance))
+  // Le point du tableau sous le milieu des doigts suit ce milieu (zoom + déplacement).
+  viewport.zoom = zoom
+  viewport.tx = px - origin.boardX * zoom
+  viewport.ty = py - origin.boardY * zoom
+}
+
+function updatePan(x: number, y: number): void {
+  if (!panOrigin) return
+  viewport.tx = Math.round(panOrigin.tx + (x - panOrigin.cx))
+  viewport.ty = Math.round(panOrigin.ty + (y - panOrigin.cy))
+}
+
+function onWindowPointerMove(e: PointerEvent): void {
+  if (!pointers.has(e.pointerId)) return
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (pointers.size >= 2) {
+    updatePinch()
+  } else if (pointers.size === 1) {
+    updatePan(e.clientX, e.clientY)
+  }
+}
+
+function endPointer(e: PointerEvent): void {
+  if (!pointers.delete(e.pointerId)) return
+  if (pointers.size >= 2) {
+    startPinch()
+    return
+  }
+  pinchOrigin = null
+  if (pointers.size === 1) {
+    // Il reste un doigt : on reprend le déplacement du fond sans saut.
+    const [rest] = [...pointers.values()]
+    if (rest) startPanFrom(rest.x, rest.y)
+    return
+  }
+  panOrigin = null
   panning.value = false
-  panStart = null
-  window.removeEventListener('pointermove', onPanMove)
-  window.removeEventListener('pointerup', onPanEnd)
-  window.removeEventListener('pointercancel', onPanEnd)
+  window.removeEventListener('pointermove', onWindowPointerMove)
+  window.removeEventListener('pointerup', endPointer)
+  window.removeEventListener('pointercancel', endPointer)
 }
 
 function onViewportPointerDown(e: PointerEvent): void {
-  if (e.button !== 0 && e.button !== 1) return
+  if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return
   const target = e.target as HTMLElement | null
   if (target?.closest('.widget-wrap') || target?.closest('[data-no-pan]')) return
   e.preventDefault()
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (pointers.size === 1) {
+    startPanFrom(e.clientX, e.clientY)
+  } else if (pointers.size === 2) {
+    startPinch()
+  }
   panning.value = true
-  panStart = { cx: e.clientX, cy: e.clientY, tx: viewport.tx, ty: viewport.ty }
-  window.addEventListener('pointermove', onPanMove)
-  window.addEventListener('pointerup', onPanEnd)
-  window.addEventListener('pointercancel', onPanEnd)
+  window.addEventListener('pointermove', onWindowPointerMove)
+  window.addEventListener('pointerup', endPointer)
+  window.addEventListener('pointercancel', endPointer)
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onWindowPointerMove)
+  window.removeEventListener('pointerup', endPointer)
+  window.removeEventListener('pointercancel', endPointer)
+})
+
+/** Zoome en gardant fixe le point (px, py) exprimé dans le repère du viewport. */
+function zoomAt(newZoom: number, px: number, py: number): void {
+  const oldZoom = viewport.zoom
+  if (newZoom === oldZoom) return
+  viewport.tx = px - ((px - viewport.tx) * newZoom) / oldZoom
+  viewport.ty = py - ((py - viewport.ty) * newZoom) / oldZoom
+  viewport.zoom = newZoom
 }
 
 function onWheel(e: WheelEvent): void {
@@ -53,14 +156,15 @@ function onWheel(e: WheelEvent): void {
   const rect = el.getBoundingClientRect()
   const px = e.clientX - rect.left
   const py = e.clientY - rect.top
-  const oldZoom = viewport.zoom
   const factor = Math.exp(-e.deltaY * 0.0015)
-  const newZoom = clampZoom(oldZoom * factor)
-  if (newZoom === oldZoom) return
-  // Le point sous le curseur reste fixe pendant le zoom.
-  viewport.tx = px - ((px - viewport.tx) * newZoom) / oldZoom
-  viewport.ty = py - ((py - viewport.ty) * newZoom) / oldZoom
-  viewport.zoom = newZoom
+  zoomAt(clampZoom(viewport.zoom * factor), px, py)
+}
+
+function zoomStep(factor: number): void {
+  const el = viewportEl.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  zoomAt(clampZoom(viewport.zoom * factor), rect.width / 2, rect.height / 2)
 }
 
 function clientToBoard(clientX: number, clientY: number): { x: number; y: number } {
@@ -134,11 +238,34 @@ defineExpose({ clientToBoard, containsPoint, viewCenterBoard, fit })
     </div>
 
     <div class="canvas-hint" data-no-pan>
-      <span>Glisser le fond pour déplacer</span>
-      <span aria-hidden="true">·</span>
-      <span>Ctrl + molette pour zoomer</span>
-      <span aria-hidden="true">·</span>
-      <span>{{ zoomPercent }} %</span>
+      <span class="hint-desktop">Glisser le fond pour déplacer</span>
+      <span class="hint-desktop" aria-hidden="true">·</span>
+      <span class="hint-desktop">Ctrl + molette pour zoomer</span>
+      <span class="hint-mobile">Glisser le fond · pincer pour zoomer</span>
+      <span class="hint-desktop" aria-hidden="true">·</span>
+      <span class="hint-desktop">{{ zoomPercent }} %</span>
+    </div>
+
+    <div class="canvas-zoombar" data-no-pan aria-label="Zoom">
+      <button
+        type="button"
+        class="zoom-btn"
+        aria-label="Zoom arrière"
+        :disabled="viewport.zoom <= 0.25"
+        @click="zoomStep(1 / 1.25)"
+      >
+        −
+      </button>
+      <span class="zoom-value">{{ zoomPercent }} %</span>
+      <button
+        type="button"
+        class="zoom-btn"
+        aria-label="Zoom avant"
+        :disabled="viewport.zoom >= 2"
+        @click="zoomStep(1.25)"
+      >
+        +
+      </button>
     </div>
 
     <div v-if="loading" class="canvas-loading">
